@@ -1,0 +1,5 @@
+.DS_Store
+*.log
+# Local private config (contains real nodes - never commit)
+private/
+*-private.*

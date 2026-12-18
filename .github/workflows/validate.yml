@@ -1,0 +1,45 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stash YAML syntax
+        run: |
+          python3 -c "import yaml; yaml.safe_load(open('stash-cn-return/config.yaml')); print('stash config.yaml OK')"
+
+      - name: Vendored rule sets in sync
+        run: bash scripts/update-rules.sh --check
+
+      - name: Rule URLs point at local files
+        run: |
+          python3 - <<'PY'
+          import re, pathlib, sys
+          root = pathlib.Path('.')
+          base = 'https://doubidev.github.io/stash/'
+          bad = []
+          text = (root / 'stash-cn-return/config.yaml').read_text(encoding='utf-8')
+          for u in re.findall(r'url:\s*(https://doubidev\.github\.io/stash/\S+)', text):
+              rel = u[len(base):]
+              if not (root / rel).is_file():
+                  bad.append(rel)
+          if bad:
+              sys.exit(f'config references missing local rule files: {bad}')
+          print('all referenced rule URLs resolve to files in the repo')
+          PY
+
+      - name: No real node links
+        run: |
+          if grep -rnE '(ss|vmess|trojan|hysteria2?|tuic)://' --include='*.yaml' . ; then
+            echo "::error::Possible real subscription/node link found"
+            exit 1
+          fi
+          echo "no node links"
